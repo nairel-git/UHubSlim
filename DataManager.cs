@@ -1,15 +1,13 @@
-
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
+using System.Reflection;
 using System.Xml.Serialization;
 
 namespace UHubSlim
 {
-    // --- MODELO DE DADOS ---
     public class ProjectInfo
     {
         public string Name { get; set; }
@@ -25,7 +23,6 @@ namespace UHubSlim
         public string DefaultProjectFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     }
 
-    // --- GERENCIADOR DE DADOS ---
     public static class DataManager
     {
         private static string FilePath = "data.xml";
@@ -35,39 +32,33 @@ namespace UHubSlim
         {
             if (File.Exists(FilePath))
             {
-                XmlSerializer xs = new XmlSerializer(typeof(AppData));
-                using (var fs = new FileStream(FilePath, FileMode.Open)) 
-                    Data = (AppData)xs.Deserialize(fs);
+                try
+                {
+                    XmlSerializer xs = new XmlSerializer(typeof(AppData));
+                    using (var fs = new FileStream(FilePath, FileMode.Open))
+                        Data = (AppData)xs.Deserialize(fs);
+                }
+                catch { Data = new AppData(); }
             }
-            else
-            {
-                Data = new AppData();
-            }
+            else { Data = new AppData(); }
         }
 
         public static void Save()
         {
-            XmlSerializer xs = new XmlSerializer(typeof(AppData));
-
-            using (var fs = new FileStream(FilePath, FileMode.Create))
-                xs.Serialize(fs, Data);
+            try {
+                XmlSerializer xs = new XmlSerializer(typeof(AppData));
+                using (var fs = new FileStream(FilePath, FileMode.Create))
+                    xs.Serialize(fs, Data);
+            } catch { /* Fail silently */ }
         }
 
-        public static void RegisterProject(string name, string path, string version)
+        public static Icon LoadEmbeddedIcon()
         {
-            var existing = Data.KnownProjects.FirstOrDefault(p => p.FullPath == path);
-            if (existing != null) Data.KnownProjects.Remove(existing);
-
-            Data.KnownProjects.Add(new ProjectInfo
-            {
-                Name = name,
-                FullPath = path,
-                UnityVersion = version,
-                LastModified = DateTime.Now
-            });
-
-
-            Save();
+            var asm = Assembly.GetExecutingAssembly();
+            const string resName = "UHubSlim.icon.ico";
+            Stream s = asm.GetManifestResourceStream(resName);
+            if (s == null) return null; // Safe fail
+            return new Icon(s);
         }
     }
 }
